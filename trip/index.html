@@ -1,0 +1,981 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- The trip lives in the URL hash (#d=…), which browsers never send to any server. This page makes no requests
+     except MapLibre (unpkg) and map tiles (OpenFreeMap) after "지도 보기" is pressed. No analytics, no cookies. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob: https://unpkg.com; style-src 'unsafe-inline' https://unpkg.com; img-src data: blob: https://tiles.openfreemap.org; connect-src https://tiles.openfreemap.org; worker-src blob:; child-src blob:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>떠나봄 여행 일정 공유</title>
+<meta name="description" content="떠나봄 여행 일정 공유 — 친구가 보낸 여행 일정을 날짜별로 보고, 떠나봄 앱으로 가져와 내 여행으로 만들어 보세요.">
+<meta name="theme-color" content="#12a594">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="떠나봄">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:title" content="떠나봄 여행 일정 공유">
+<meta property="og:description" content="친구가 공유한 여행 일정을 확인하고, 떠나봄 앱으로 가져와 내 여행으로 만들어 보세요.">
+<meta property="og:url" content="https://mwstudio.github.io/trip/">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2312a594'/%3E%3Cpath d='M14 34 50 16 40 50 31 38z' fill='%23fff'/%3E%3Cpath d='M31 38 50 16 24 36z' fill='%23d6f3ef'/%3E%3C/svg%3E">
+<style>
+:root {
+  --accent: #12a594;
+  --accent-2: #0e8a7c;
+  --accent-soft: rgba(18, 165, 148, 0.12);
+  --bg: #f4f6f8;
+  --card: #ffffff;
+  --card2: #f7f9fa;
+  --line: #e3e7eb;
+  --line2: #d3d9df;
+  --text: #15191e;
+  --text2: #4d5761;
+  --text3: #7f8a95;
+  --shadow-sm: 0 1px 3px rgba(16, 24, 40, 0.08);
+  --shadow: 0 10px 30px rgba(16, 24, 40, 0.12);
+  --radius: 18px;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --accent-soft: rgba(18, 165, 148, 0.18);
+    --bg: #0f1215;
+    --card: #1b2025;
+    --card2: #20262c;
+    --line: #2a3138;
+    --line2: #36404a;
+    --text: #e9edf0;
+    --text2: #b2bcc5;
+    --text3: #7d8893;
+    --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.4);
+    --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: Pretendard, 'Pretendard Variable', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+a { color: var(--accent); }
+button { font: inherit; color: inherit; }
+.wrap { max-width: 720px; margin: 0 auto; padding: 0 16px calc(24px + env(safe-area-inset-bottom, 0px)); }
+.top { display: flex; align-items: center; gap: 8px; padding: calc(14px + env(safe-area-inset-top, 0px)) 2px 12px; }
+.logo { width: 26px; height: 26px; border-radius: 8px; flex: none; }
+.brand { font-weight: 800; font-size: 17px; letter-spacing: -0.02em; }
+.top .sub { color: var(--text3); font-size: 13px; font-weight: 600; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-sm); }
+section + section { margin-top: 12px; }
+.loading { padding: 64px 0; text-align: center; color: var(--text3); }
+
+/* cover */
+.cover {
+  position: relative; overflow: hidden; border-radius: 22px; padding: 22px 20px 20px; color: var(--ink);
+  background: linear-gradient(135deg, var(--c1) 0%, var(--c2) 100%); box-shadow: var(--shadow);
+}
+.cover::after { content: ''; position: absolute; right: -56px; top: -64px; width: 210px; height: 210px; border-radius: 50%; background: rgba(255, 255, 255, 0.2); }
+.cover .emoji { position: absolute; right: 18px; top: 16px; font-size: 52px; line-height: 1; z-index: 1; }
+.cover .dday { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 800; background: rgba(255, 255, 255, 0.24); }
+.cover.darkink .dday { background: rgba(0, 0, 0, 0.1); }
+.cover h1 { position: relative; z-index: 1; margin: 12px 88px 6px 0; font-size: 27px; line-height: 1.25; font-weight: 800; letter-spacing: -0.02em; }
+.cover p { position: relative; z-index: 1; margin: 3px 0 0; font-size: 15px; font-weight: 600; opacity: 0.95; }
+.cover .range { font-weight: 800; }
+.cover .people { font-weight: 500; opacity: 0.9; }
+
+/* actions */
+.actions { padding: 16px; }
+.btn {
+  display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 16px; border-radius: 14px;
+  border: 1px solid var(--line2); background: var(--card); font-size: 15px; font-weight: 700; color: var(--text); text-decoration: none; cursor: pointer;
+  -webkit-tap-highlight-color: transparent; transition: background 0.15s, transform 0.1s;
+}
+.btn:active { transform: scale(0.985); }
+.btn:hover { background: var(--card2); }
+.btn.primary { width: 100%; min-height: 54px; border: 0; background: var(--accent-2); color: #fff; font-size: 16px; font-weight: 800; box-shadow: 0 6px 16px rgba(14, 138, 124, 0.28); }
+.btn.primary:hover { background: #0b7a6d; }
+.btn:focus-visible { outline: 3px solid rgba(18, 165, 148, 0.45); outline-offset: 2px; }
+.btn[aria-pressed='true'] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.hint { margin: 10px 2px 0; font-size: 13px; color: var(--text2); line-height: 1.55; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.row2 .btn { font-size: 14.5px; }
+.row2 .btn:only-child { grid-column: 1 / -1; }
+
+/* map */
+.mapbox { padding: 0; overflow: hidden; }
+.chips { display: flex; gap: 6px; overflow-x: auto; padding: 12px 12px 10px; scrollbar-width: none; }
+.chips::-webkit-scrollbar { display: none; }
+.chip {
+  flex: none; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 999px;
+  border: 1px solid var(--line2); background: var(--card); font-size: 13px; font-weight: 700; color: var(--text2); cursor: pointer;
+}
+.chip[aria-pressed='true'] { background: var(--text); border-color: var(--text); color: var(--card); }
+.chip .dot { width: 9px; height: 9px; border-radius: 50%; }
+.map { position: relative; height: min(62vh, 460px); min-height: 280px; background: var(--card2); border-top: 1px solid var(--line); }
+.map-msg { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; font-size: 14px; color: var(--text2); z-index: 2; }
+.pin {
+  width: 22px; height: 22px; border-radius: 50%; color: #fff; display: grid; place-items: center; font-size: 11.5px; font-weight: 800;
+  border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); cursor: pointer; font-family: inherit;
+}
+.pin.wish { width: 18px; height: 18px; background: #fff; color: #8a949e; border: 2px dashed #8a949e; font-size: 10px; }
+.maplibregl-popup-content { border-radius: 12px; padding: 10px 28px 10px 12px; font-family: inherit; color: #15191e; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2); }
+.maplibregl-popup-close-button { font-size: 18px; width: 26px; height: 26px; }
+.pop-day { font-size: 12px; font-weight: 800; }
+.pop-ttl { font-size: 14px; font-weight: 700; line-height: 1.35; margin-top: 1px; }
+.pop-time { font-size: 12.5px; color: #4d5761; }
+.pop a { display: inline-block; margin-top: 4px; font-size: 12.5px; font-weight: 700; color: #0e8a7c; }
+.maplibregl-ctrl-attrib { font-size: 11px; }
+
+/* itinerary */
+.day { padding: 16px 16px 6px; }
+.day h2, .sec h2 { display: flex; align-items: baseline; gap: 0; margin: 0 0 14px; font-size: 17px; font-weight: 800; letter-spacing: -0.01em; }
+.day h2 .dn { color: var(--dc); }
+.day h2 .bar { align-self: center; width: 4px; height: 17px; border-radius: 2px; background: var(--dc); margin-right: 9px; }
+.cnt { margin-left: auto; padding-left: 10px; font-size: 13px; font-weight: 600; color: var(--text3); white-space: nowrap; }
+.items { list-style: none; margin: 0; padding: 0; }
+.item { position: relative; padding: 0 0 16px 38px; min-height: 40px; }
+.item:not(:last-child)::before { content: ''; position: absolute; left: 12px; top: 28px; bottom: 2px; width: 2px; border-radius: 1px; background: var(--dc); opacity: 0.22; }
+.num {
+  position: absolute; left: 0; top: 0; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--dc); color: #fff; font-size: 12.5px; font-weight: 800; font-variant-numeric: tabular-nums;
+}
+.item.memo .num { background: var(--card2); border: 1px solid var(--line2); font-size: 12px; }
+.item.wish .num { background: transparent; border: 2px dashed var(--line2); color: var(--text3); font-size: 12px; }
+.time { font-size: 12.5px; font-weight: 800; color: var(--text2); line-height: 1.3; margin-bottom: 1px; font-variant-numeric: tabular-nums; }
+.ttl { font-size: 15.5px; font-weight: 700; line-height: 1.4; padding-top: 2px; }
+.item.memo .ttl { font-weight: 500; color: var(--text2); white-space: pre-wrap; }
+.memo-txt { margin-top: 3px; font-size: 14px; color: var(--text2); white-space: pre-wrap; }
+.addr { margin-top: 2px; font-size: 13px; color: var(--text3); }
+.gmap {
+  display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; padding: 3px 10px; border-radius: 999px;
+  background: var(--accent-soft); color: var(--accent-2); font-size: 12.5px; font-weight: 700; text-decoration: none;
+}
+@media (prefers-color-scheme: dark) { .gmap { color: #5fd3c4; } }
+.gmap:hover { text-decoration: underline; }
+.empty-day { margin: 0 0 12px; padding: 12px; border-radius: 12px; background: var(--card2); font-size: 14px; color: var(--text3); text-align: center; }
+
+/* expenses */
+.sec { padding: 16px; }
+.exp { list-style: none; margin: 0; padding: 0; }
+.exp li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.exp li:first-child { border-top: 0; padding-top: 0; }
+.exp .ic { flex: none; width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; background: var(--card2); font-size: 18px; }
+.exp .mid { flex: 1; min-width: 0; }
+.exp .et { font-size: 15px; font-weight: 700; line-height: 1.35; }
+.exp .em { font-size: 12.5px; color: var(--text3); }
+.exp .amt { flex: none; font-weight: 800; font-size: 15px; font-variant-numeric: tabular-nums; text-align: right; }
+.totals { margin-top: 12px; padding: 12px 14px; border-radius: 14px; background: var(--accent-soft); }
+.totals .tl { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-weight: 800; }
+.totals .tl + .tl { margin-top: 2px; }
+.totals .tl span:first-child { font-size: 14px; color: var(--text2); }
+.totals .tl span:last-child { font-size: 17px; font-variant-numeric: tabular-nums; }
+.note { margin: 8px 2px 0; font-size: 12.5px; color: var(--text3); }
+
+/* bottom CTA / invalid */
+.cta { padding: 18px 16px 16px; text-align: center; }
+.cta h3 { margin: 0 0 4px; font-size: 16px; font-weight: 800; }
+.cta p { margin: 0 0 14px; font-size: 14px; color: var(--text2); }
+.cta p.hint { margin: 10px 2px 0; font-size: 13px; }
+.bad { padding: 32px 20px 22px; text-align: center; margin-top: 8px; }
+.bad .big { font-size: 46px; line-height: 1; }
+.bad h1 { margin: 14px 0 6px; font-size: 20px; font-weight: 800; }
+.bad p { margin: 0 0 18px; color: var(--text2); font-size: 14.5px; }
+
+footer { margin-top: 28px; padding: 18px 4px 0; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--text3); text-align: center; line-height: 1.7; }
+footer a { color: var(--text2); }
+footer .fb { font-weight: 700; color: var(--text2); }
+
+#toast {
+  position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translate(-50%, 16px); opacity: 0; pointer-events: none;
+  max-width: calc(100% - 32px); padding: 11px 18px; border-radius: 14px; background: #15191e; color: #fff; font-size: 14px; font-weight: 600;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25); transition: opacity 0.2s, transform 0.2s; z-index: 50; text-align: center;
+}
+#toast.on { opacity: 1; transform: translate(-50%, 0); }
+@media (prefers-color-scheme: dark) { #toast { background: #e9edf0; color: #15191e; } }
+@media (min-width: 600px) {
+  .cover { padding: 28px 28px 24px; }
+  .cover h1 { font-size: 32px; margin-right: 110px; }
+  .cover .emoji { font-size: 64px; right: 26px; top: 22px; }
+  .day, .sec, .actions { padding-left: 20px; padding-right: 20px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#12a594"/><path d="M14 34 50 16 40 50 31 38z" fill="#fff"/><path d="M31 38 50 16 24 36z" fill="#d6f3ef"/></svg>
+    <span class="brand">떠나봄</span><span class="sub">여행 일정 공유</span>
+  </header>
+  <main id="app" aria-live="polite"><div class="loading">일정을 불러오는 중…</div></main>
+  <noscript><p class="loading">이 페이지는 JavaScript가 켜져 있어야 일정을 보여 줄 수 있어요.</p></noscript>
+  <footer>
+    <div class="fb">떠나봄 · 여행 일정 플래너 · MW Studio</div>
+    <div><a href="../tripplanner/privacy.html">개인정보처리방침</a> · <a href="https://play.google.com/store/apps/details?id=com.mwstudio.tripplanner" target="_blank" rel="noopener noreferrer">Google Play</a></div>
+    <div>일정은 링크 안에만 담겨 있고 어떤 서버로도 전송되지 않아요.</div>
+  </footer>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+'use strict';
+
+/* ---------------------------------------------------------------------------------------------------------------
+ * lz-string 1.5.0 — decompressFromEncodedURIComponent only.
+ * Copyright (c) 2013 pieroxy <pieroxy@pieroxy.net>. MIT License. https://github.com/pieroxy/lz-string
+ * ------------------------------------------------------------------------------------------------------------- */
+var LZString = (function () {
+  var f = String.fromCharCode;
+  var keyStrUriSafe = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+-$';
+  var baseReverseDic = {};
+  function getBaseValue(alphabet, character) {
+    if (!baseReverseDic[alphabet]) {
+      baseReverseDic[alphabet] = {};
+      for (var i = 0; i < alphabet.length; i++) baseReverseDic[alphabet][alphabet.charAt(i)] = i;
+    }
+    return baseReverseDic[alphabet][character];
+  }
+  function _decompress(length, resetValue, getNextValue) {
+    var dictionary = [], enlargeIn = 4, dictSize = 4, numBits = 3, entry = '', result = [], i, w, bits, resb, maxpower, power, c,
+      data = { val: getNextValue(0), position: resetValue, index: 1 };
+    for (i = 0; i < 3; i += 1) dictionary[i] = i;
+    bits = 0; maxpower = Math.pow(2, 2); power = 1;
+    while (power != maxpower) {
+      resb = data.val & data.position; data.position >>= 1;
+      if (data.position == 0) { data.position = resetValue; data.val = getNextValue(data.index++); }
+      bits |= (resb > 0 ? 1 : 0) * power; power <<= 1;
+    }
+    switch (bits) {
+      case 0:
+        bits = 0; maxpower = Math.pow(2, 8); power = 1;
+        while (power != maxpower) {
+          resb = data.val & data.position; data.position >>= 1;
+          if (data.position == 0) { data.position = resetValue; data.val = getNextValue(data.index++); }
+          bits |= (resb > 0 ? 1 : 0) * power; power <<= 1;
+        }
+        c = f(bits); break;
+      case 1:
+        bits = 0; maxpower = Math.pow(2, 16); power = 1;
+        while (power != maxpower) {
+          resb = data.val & data.position; data.position >>= 1;
+          if (data.position == 0) { data.position = resetValue; data.val = getNextValue(data.index++); }
+          bits |= (resb > 0 ? 1 : 0) * power; power <<= 1;
+        }
+        c = f(bits); break;
+      case 2:
+        return '';
+    }
+    dictionary[3] = c; w = c; result.push(c);
+    while (true) {
+      if (data.index > length) return '';
+      bits = 0; maxpower = Math.pow(2, numBits); power = 1;
+      while (power != maxpower) {
+        resb = data.val & data.position; data.position >>= 1;
+        if (data.position == 0) { data.position = resetValue; data.val = getNextValue(data.index++); }
+        bits |= (resb > 0 ? 1 : 0) * power; power <<= 1;
+      }
+      switch (c = bits) {
+        case 0:
+          bits = 0; maxpower = Math.pow(2, 8); power = 1;
+          while (power != maxpower) {
+            resb = data.val & data.position; data.position >>= 1;
+            if (data.position == 0) { data.position = resetValue; data.val = getNextValue(data.index++); }
+            bits |= (resb > 0 ? 1 : 0) * power; power <<= 1;
+          }
+          dictionary[dictSize++] = f(bits); c = dictSize - 1; enlargeIn--; break;
+        case 1:
+          bits = 0; maxpower = Math.pow(2, 16); power = 1;
+          while (power != maxpower) {
+            resb = data.val & data.position; data.position >>= 1;
+            if (data.position == 0) { data.position = resetValue; data.val = getNextValue(data.index++); }
+            bits |= (resb > 0 ? 1 : 0) * power; power <<= 1;
+          }
+          dictionary[dictSize++] = f(bits); c = dictSize - 1; enlargeIn--; break;
+        case 2:
+          return result.join('');
+      }
+      if (enlargeIn == 0) { enlargeIn = Math.pow(2, numBits); numBits++; }
+      if (dictionary[c]) {
+        entry = dictionary[c];
+      } else if (c === dictSize) {
+        entry = w + w.charAt(0);
+      } else {
+        return null;
+      }
+      result.push(entry);
+      dictionary[dictSize++] = w + entry.charAt(0);
+      enlargeIn--;
+      w = entry;
+      if (enlargeIn == 0) { enlargeIn = Math.pow(2, numBits); numBits++; }
+    }
+  }
+  return {
+    decompressFromEncodedURIComponent: function (input) {
+      if (input == null) return '';
+      if (input == '') return null;
+      input = input.replace(/ /g, '+');
+      return _decompress(input.length, 32, function (index) { return getBaseValue(keyStrUriSafe, input.charAt(index)); });
+    },
+  };
+})();
+
+/* --------------------------------------------- constants (mirror the app) ------------------------------------- */
+var PLAY_URL = 'https://play.google.com/store/apps/details?id=com.mwstudio.tripplanner';
+var APP_PACKAGE = 'com.mwstudio.tripplanner';
+var APP_SCHEME = 'tteonabom';
+var ITEM_TYPES = ['place', 'food', 'stay', 'transport', 'flight', 'memo'];
+var TYPE_EMOJI = { place: '📍', food: '🍽️', stay: '🏨', transport: '🚆', flight: '✈️', memo: '📝' };
+var EXPENSE_CATEGORIES = ['food', 'stay', 'transport', 'flight', 'sight', 'shopping', 'etc'];
+var CAT_EMOJI = { food: '🍽️', stay: '🏨', transport: '🚆', flight: '✈️', sight: '🎟️', shopping: '🛍️', etc: '💳' };
+var CAT_LABEL = { food: '식비', stay: '숙소', transport: '교통', flight: '항공', sight: '관광', shopping: '쇼핑', etc: '기타' };
+var DAY_COLORS = ['#12a594', '#2f80ed', '#f2643f', '#8b5cf6', '#e64c8f', '#d69e00', '#2f855a', '#0b6f8a'];
+var COVER_COLOR = '#12A594';
+var COVER_EMOJI = '✈️';
+/* code: [symbol, digits] — from src/model/currency.ts */
+var CURRENCIES = {
+  KRW: ['₩', 0], JPY: ['¥', 0], USD: ['$', 2], EUR: ['€', 2], CNY: ['¥', 2], TWD: ['NT$', 0], HKD: ['HK$', 2], THB: ['฿', 2],
+  VND: ['₫', 0], PHP: ['₱', 2], SGD: ['S$', 2], MYR: ['RM', 2], IDR: ['Rp', 0], GBP: ['£', 2], CHF: ['CHF', 2], AUD: ['A$', 2],
+  NZD: ['NZ$', 2], CAD: ['C$', 2], MOP: ['MOP', 2], MNT: ['₮', 0], TRY: ['₺', 2], CZK: ['Kč', 2], HUF: ['Ft', 0], AED: ['AED', 2],
+  INR: ['₹', 2], LAK: ['₭', 0], KHR: ['៛', 0], MXN: ['MX$', 2],
+};
+var dayColor = function (i) { return DAY_COLORS[((i % DAY_COLORS.length) + DAY_COLORS.length) % DAY_COLORS.length]; };
+
+/* --------------------------------------------- dates (src/model/dates.ts) ------------------------------------- */
+var DAY_MS = 86400000;
+var DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+var WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+function toDayNum(s) {
+  var m = DATE_RE.exec(s);
+  if (!m) return NaN;
+  return Math.round(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) / DAY_MS);
+}
+function fromDayNum(n) {
+  var d = new Date(n * DAY_MS);
+  return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0');
+}
+function isDate(s) { return typeof s === 'string' && DATE_RE.test(s) && fromDayNum(toDayNum(s)) === s; }
+function addDays(s, n) { return fromDayNum(toDayNum(s) + n); }
+function diffDays(a, b) { return toDayNum(a) - toDayNum(b); }
+function dayCount(start, end) { return Math.max(1, diffDays(end, start) + 1); }
+function todayStr() {
+  var d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function weekday(s) { return WEEKDAYS[new Date(toDayNum(s) * DAY_MS).getUTCDay()]; }
+function longDate(s) { var p = s.split('-'); return Number(p[1]) + '월 ' + Number(p[2]) + '일 (' + weekday(s) + ')'; }
+function shortDate(s) { var p = s.split('-'); return Number(p[1]) + '.' + Number(p[2]) + ' (' + weekday(s) + ')'; }
+function rangeLabel(start, end) {
+  var a = start.split('-').map(Number), b = end.split('-').map(Number);
+  var first = a[0] + '.' + a[1] + '.' + a[2];
+  if (start === end) return first;
+  return a[0] === b[0] ? first + ' – ' + b[1] + '.' + b[2] : first + ' – ' + b[0] + '.' + b[1] + '.' + b[2];
+}
+function nightsLabel(start, end) { var n = dayCount(start, end); return n === 1 ? '당일치기' : (n - 1) + '박 ' + n + '일'; }
+function dDayLabel(start, end) {
+  var today = todayStr();
+  if (diffDays(today, start) < 0) return 'D-' + diffDays(start, today);
+  if (diffDays(today, end) > 0) return '지난 여행';
+  var day = diffDays(today, start) + 1;
+  return day === 1 ? 'D-DAY' : '여행 중 · ' + day + '일차';
+}
+function isTime(s) { return typeof s === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(s); }
+function timeLabel(t) {
+  var p = t.split(':').map(Number), h = p[0], m = p[1];
+  return (h < 12 ? '오전' : '오후') + ' ' + (h % 12 === 0 ? 12 : h % 12) + ':' + String(m).padStart(2, '0');
+}
+
+/* --------------------------------------------- money (src/model/currency.ts) ---------------------------------- */
+function currencyInfo(code) { var c = CURRENCIES[code]; return c ? { symbol: c[0], digits: c[1] } : { symbol: code, digits: 2 }; }
+function toMinor(amount, code) {
+  var f = Math.pow(10, currencyInfo(code).digits);
+  var v = Math.abs(amount) * f;
+  var r = Math.round(v + Math.max(1e-9, v * 1e-12));
+  return amount < 0 ? -r : r;
+}
+function formatMinor(minor, code) {
+  var c = currencyInfo(code);
+  var v = Math.abs(minor) / Math.pow(10, c.digits);
+  var s = v.toLocaleString('ko-KR', { minimumFractionDigits: c.digits, maximumFractionDigits: c.digits });
+  return (minor < 0 ? '-' : '') + c.symbol + s;
+}
+function formatMoney(amount, code) { return formatMinor(toMinor(amount, code), code); }
+
+/* --------------------------------------------- unpack (unpackTrip + normalizeTrip) ---------------------------- */
+var str = function (v, max) { return typeof v === 'string' ? v.slice(0, max || 500) : ''; };
+var num = function (v) { return typeof v === 'number' && Number.isFinite(v) ? v : undefined; };
+var latOk = function (v) { var n = num(v); return n !== undefined && n >= -90 && n <= 90 ? n : undefined; };
+var lngOk = function (v) { var n = num(v); return n !== undefined && n >= -180 && n <= 180 ? n : undefined; };
+var CUR_RE = /^[A-Z]{3}$/;
+
+/** packed item [typeIndex, title, time?, lat?, lng?, memo?, address?] → normalized item or null */
+function unpackItem(a) {
+  if (!Array.isArray(a) || typeof a[1] !== 'string') return null;
+  var title = str(a[1], 200).trim();
+  if (!title) return null;
+  var type = ITEM_TYPES[Number(a[0])];
+  var it = { type: type || 'place', title: title };
+  var time = a[2] ? String(a[2]) : '';
+  if (isTime(time)) it.time = time;
+  if (typeof a[3] === 'number' && typeof a[4] === 'number') {
+    var la = latOk(a[3]), ln = lngOk(a[4]);
+    if (la !== undefined && ln !== undefined) { it.lat = la; it.lng = ln; }
+  }
+  var memo = a[5] ? str(String(a[5]), 2000) : '';
+  if (memo) it.memo = memo;
+  var addr = a[6] ? str(String(a[6]), 300) : '';
+  if (addr) it.address = addr;
+  return it;
+}
+function unpackItems(list) { return Array.isArray(list) ? list.map(unpackItem).filter(Boolean) : []; }
+
+function unpackTrip(o) {
+  if (!o || typeof o !== 'object' || Array.isArray(o)) return null;
+  if (o.v !== 1 || !isDate(o.s)) return null;
+  var start = o.s;
+  var end = isDate(o.e) && diffDays(o.e, start) >= 0 && diffDays(o.e, start) < 366 ? o.e : start;
+  var n = dayCount(start, end);
+  // people: ids follow the original index ('me', 'p1', …) like the app; blank names are dropped afterwards
+  var names = Array.isArray(o.p) ? o.p.filter(function (x) { return typeof x === 'string'; }) : [];
+  var raw = names.map(function (name, i) { return { id: i === 0 ? 'me' : 'p' + i, name: name }; });
+  var people = raw.map(function (p) { return { id: p.id, name: str(p.name, 30).trim() }; }).filter(function (p) { return p.name; });
+  if (!people.length) people = [{ id: 'me', name: '나' }];
+  var ids = {};
+  people.forEach(function (p) { ids[p.id] = true; });
+  var rawDays = Array.isArray(o.y) ? o.y : [];
+  var days = [];
+  for (var i = 0; i < n; i++) days.push(unpackItems(rawDays[i]));
+  var overflow = [];
+  rawDays.slice(n).forEach(function (d) { overflow = overflow.concat(unpackItems(d)); });
+  var wishlist = unpackItems(o.w).concat(overflow);
+  var expenses = [];
+  if (Array.isArray(o.x)) {
+    o.x.forEach(function (e, idx) {
+      if (!Array.isArray(e)) return;
+      var amount = num(e[1]);
+      if (amount === undefined || amount < 0 || amount > 1e12) return;
+      var off = typeof e[4] === 'number' ? e[4] : null;
+      var payerRaw = raw[Number(e[5])];
+      var payer = payerRaw && ids[payerRaw.id] ? payerRaw.id : people[0].id;
+      var split = Array.isArray(e[6])
+        ? e[6].map(function (k) { var p = raw[Number(k)]; return p && ids[p.id] ? p.id : null; }).filter(Boolean)
+        : [];
+      split = split.filter(function (x, k) { return split.indexOf(x) === k; });
+      var cur = str(e[2], 3);
+      var date = off !== null ? addDays(start, off) : undefined;
+      expenses.push({
+        title: str(e[0], 200),
+        amount: amount,
+        currency: CUR_RE.test(cur) ? cur : 'KRW',
+        category: EXPENSE_CATEGORIES[Number(e[3])] || 'etc',
+        date: isDate(date) ? date : undefined,
+        payer: payer,
+        split: split.length ? split : people.map(function (p) { return p.id; }),
+        order: idx,
+      });
+    });
+  }
+  var color = str(o.k, 7);
+  var currency = str(o.u, 3);
+  var cc = str(o.c, 2).toLowerCase();
+  var m = Array.isArray(o.m) ? o.m : null;
+  var cLat = m ? latOk(m[0]) : undefined, cLng = m ? lngOk(m[1]) : undefined;
+  return {
+    title: str(o.t, 100).trim() || '여행',
+    destination: str(o.d, 100),
+    countryCode: /^[a-z]{2}$/.test(cc) ? cc : undefined,
+    center: cLat !== undefined && cLng !== undefined ? { lat: cLat, lng: cLng } : undefined,
+    start: start,
+    end: end,
+    people: people,
+    color: /^#[0-9a-fA-F]{6}$/.test(color) ? color : COVER_COLOR,
+    emoji: str(o.j, 16) || COVER_EMOJI,
+    currency: CUR_RE.test(currency) ? currency : 'KRW',
+    days: days,
+    wishlist: wishlist,
+    expenses: expenses,
+  };
+}
+
+/** Pulls the packed data out of the hash (#d=…); tolerates percent-encoding and '+'→' ' damage from messengers. */
+function readShareData() {
+  var raw = location.hash.replace(/^#/, '');
+  if (!raw && location.search) raw = location.search.replace(/^\?/, '');
+  try { raw = decodeURIComponent(raw); } catch (e) { /* keep as is */ }
+  var m = /(?:^|[#?&])d=([A-Za-z0-9+\-$ ]+)/.exec(raw);
+  if (!m) return null;
+  var d = m[1].trim().replace(/ /g, '+');
+  return d.length >= 8 && d.length <= 200000 ? d : null;
+}
+function decodeTrip(data) {
+  try {
+    var json = LZString.decompressFromEncodedURIComponent(data);
+    if (!json) return null;
+    return unpackTrip(JSON.parse(json));
+  } catch (e) {
+    return null;
+  }
+}
+
+/* --------------------------------------------- DOM helpers (text only, never innerHTML) ----------------------- */
+function h(tag, props) {
+  var el = document.createElement(tag);
+  if (props) {
+    Object.keys(props).forEach(function (k) {
+      var v = props[k];
+      if (v === undefined || v === null || v === false) return;
+      if (k === 'class') el.className = v;
+      else if (k === 'vars') Object.keys(v).forEach(function (n) { el.style.setProperty(n, v[n]); });
+      else if (k === 'onclick') el.addEventListener('click', v);
+      else el.setAttribute(k, v === true ? '' : String(v));
+    });
+  }
+  for (var i = 2; i < arguments.length; i++) append(el, arguments[i]);
+  return el;
+}
+function append(el, kid) {
+  if (kid === undefined || kid === null || kid === false || kid === '') return;
+  if (Array.isArray(kid)) { kid.forEach(function (k) { append(el, k); }); return; }
+  el.appendChild(typeof kid === 'string' || typeof kid === 'number' ? document.createTextNode(String(kid)) : kid);
+}
+var hasPos = function (x) { return typeof x.lat === 'number' && typeof x.lng === 'number'; };
+/** Only URLs built here: a fixed https origin plus numbers that passed range checks. */
+function gmapUrl(x) { return 'https://www.google.com/maps/search/?api=1&query=' + x.lat + ',' + x.lng; }
+function intentUrl(data) {
+  return 'intent://import?d=' + data + '#Intent;scheme=' + APP_SCHEME + ';package=' + APP_PACKAGE +
+    ';S.browser_fallback_url=' + encodeURIComponent(PLAY_URL) + ';end';
+}
+var isAndroid = /Android/i.test(navigator.userAgent || '');
+
+/** Cover text color by luminance so pale cover colors (yellow) stay readable. */
+function coverInk(hex) {
+  var c = [1, 3, 5].map(function (i) {
+    var v = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] > 0.5 ? '#15191e' : '#ffffff';
+}
+function shade(hex, k) {
+  var out = '#';
+  for (var i = 1; i < 7; i += 2) {
+    var v = Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - k));
+    out += Math.max(0, Math.min(255, v)).toString(16).padStart(2, '0');
+  }
+  return out;
+}
+
+var toastTimer = null;
+function toast(msg) {
+  var t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { t.classList.remove('on'); }, 2400);
+}
+function copyText(text) {
+  var fallback = function () {
+    try {
+      var ta = h('textarea', { readonly: true, 'aria-hidden': 'true' });
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.top = '-1000px';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      ta.setSelectionRange(0, text.length);
+      var ok = document.execCommand('copy');
+      ta.remove();
+      return ok;
+    } catch (e) {
+      return false;
+    }
+  };
+  if (navigator.clipboard && window.isSecureContext) {
+    return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return fallback(); });
+  }
+  return Promise.resolve(fallback());
+}
+
+/* --------------------------------------------- rendering ------------------------------------------------------ */
+var current = null; // { trip, data, map: MapState|null }
+var renderGen = 0;
+
+function personName(trip, id) {
+  for (var i = 0; i < trip.people.length; i++) {
+    var p = trip.people[i];
+    if (p.id === id) return p.id === 'me' && p.name === '나' ? '나(작성자)' : p.name;
+  }
+  return '';
+}
+
+function primaryAction(data, id) {
+  if (isAndroid) {
+    return [
+      h('a', { class: 'btn primary', href: intentUrl(data), id: id ? 'openApp' : null }, '앱에서 열기 · 내 여행으로 가져오기'),
+      h('p', { class: 'hint' }, '앱이 없으면 Google Play로 이동해요. 가져온 일정은 내 여행으로 저장돼 자유롭게 고칠 수 있어요.'),
+    ];
+  }
+  return [
+    h('a', { class: 'btn primary', href: PLAY_URL, target: '_blank', rel: 'noopener noreferrer', id: id ? 'getApp' : null }, 'Android 앱 받기'),
+    h('p', { class: 'hint' }, '떠나봄은 지금은 Android 앱만 있어요. Android 폰에서 이 링크를 열면 일정을 앱으로 바로 가져올 수 있어요. 일정은 이 페이지에서 그대로 볼 수 있어요.'),
+  ];
+}
+
+function itemRow(x, n, kind) {
+  var isMemo = x.type === 'memo';
+  var label = kind === 'wish' ? '★' : isMemo ? '📝' : String(n);
+  var prefix = !isMemo && x.type !== 'place' ? TYPE_EMOJI[x.type] + ' ' : '';
+  return h('li', { class: 'item' + (isMemo ? ' memo' : '') + (kind === 'wish' ? ' wish' : '') },
+    h('span', { class: 'num', 'aria-hidden': 'true' }, label),
+    h('div', { class: 'body' },
+      x.time ? h('div', { class: 'time' }, timeLabel(x.time)) : null,
+      h('div', { class: 'ttl' }, prefix + x.title),
+      x.memo ? h('div', { class: 'memo-txt' }, x.memo) : null,
+      x.address ? h('div', { class: 'addr' }, x.address) : null,
+      hasPos(x) ? h('a', { class: 'gmap', href: gmapUrl(x), target: '_blank', rel: 'noopener noreferrer' }, '구글 지도 ↗') : null));
+}
+
+function daySection(trip, di) {
+  var items = trip.days[di];
+  var date = addDays(trip.start, di);
+  var color = dayColor(di);
+  var n = 0;
+  var rows = items.map(function (x) { return itemRow(x, x.type === 'memo' ? 0 : ++n, 'day'); });
+  return h('section', { class: 'day card', vars: { '--dc': color }, 'data-day': di + 1 },
+    h('h2', null, h('span', { class: 'bar', 'aria-hidden': 'true' }), h('span', null, h('span', { class: 'dn' }, (di + 1) + '일차'), ' · ' + longDate(date)),
+      items.length ? h('span', { class: 'cnt' }, items.length + '개') : null),
+    items.length ? h('ol', { class: 'items' }, rows) : h('p', { class: 'empty-day' }, '아직 정해진 일정이 없어요'));
+}
+
+function wishSection(trip) {
+  return h('section', { class: 'day card', vars: { '--dc': '#8a949e' }, id: 'wish' },
+    h('h2', null, h('span', { class: 'bar', 'aria-hidden': 'true' }), '가고 싶은 곳', h('span', { class: 'cnt' }, trip.wishlist.length + '곳')),
+    h('ol', { class: 'items' }, trip.wishlist.map(function (x) { return itemRow(x, 0, 'wish'); })));
+}
+
+function expenseSection(trip) {
+  var n = dayCount(trip.start, trip.end);
+  var list = trip.expenses.slice().sort(function (a, b) {
+    var da = a.date ? toDayNum(a.date) : -Infinity, db = b.date ? toDayNum(b.date) : -Infinity;
+    return da === db ? a.order - b.order : da - db;
+  });
+  var totals = {}, order = [];
+  list.forEach(function (e) {
+    if (!(e.currency in totals)) { totals[e.currency] = 0; order.push(e.currency); }
+    totals[e.currency] += toMinor(e.amount, e.currency);
+  });
+  var everyone = trip.people.length;
+  var rows = list.map(function (e) {
+    var when = '여행 전';
+    if (e.date) {
+      var di = diffDays(e.date, trip.start);
+      when = di >= 0 && di < n ? (di + 1) + '일차' : shortDate(e.date);
+    }
+    var meta = [CAT_LABEL[e.category], when];
+    var payer = personName(trip, e.payer);
+    if (payer) meta.push(payer + ' 결제');
+    if (everyone > 1 && e.split.length < everyone) meta.push('나눔: ' + e.split.map(function (id) { return personName(trip, id); }).join(', '));
+    return h('li', null,
+      h('span', { class: 'ic', 'aria-hidden': 'true' }, CAT_EMOJI[e.category]),
+      h('div', { class: 'mid' }, h('div', { class: 'et' }, e.title || CAT_LABEL[e.category]), h('div', { class: 'em' }, meta.join(' · '))),
+      h('div', { class: 'amt' }, formatMoney(e.amount, e.currency)));
+  });
+  return h('section', { class: 'sec card', id: 'expenses' },
+    h('h2', null, '경비', h('span', { class: 'cnt' }, list.length + '건')),
+    h('ul', { class: 'exp' }, rows),
+    h('div', { class: 'totals' }, order.map(function (c, i) {
+      return h('div', { class: 'tl' }, h('span', null, i === 0 ? '합계' : ''), h('span', null, formatMinor(totals[c], c)));
+    })),
+    order.length > 1 ? h('p', { class: 'note' }, '통화별로 따로 더했어요 (환율 환산 없음).') : null);
+}
+
+function renderTrip(app, trip, data) {
+  var ink = coverInk(trip.color);
+  var cover = h('section', { class: 'cover' + (ink !== '#ffffff' ? ' darkink' : ''), vars: { '--c1': trip.color, '--c2': shade(trip.color, 0.28), '--ink': ink } },
+    h('span', { class: 'emoji', 'aria-hidden': 'true' }, trip.emoji),
+    h('span', { class: 'dday' }, dDayLabel(trip.start, trip.end)),
+    h('h1', { id: 'tripTitle' }, trip.title),
+    h('p', { class: 'range' }, rangeLabel(trip.start, trip.end) + ' · ' + nightsLabel(trip.start, trip.end)),
+    trip.destination ? h('p', { class: 'dest' }, '📍 ' + trip.destination) : null,
+    trip.people.length > 1 ? h('p', { class: 'people' }, '함께 · ' + trip.people.map(function (p) { return personName(trip, p.id); }).join(', ')) : null);
+
+  var located = trip.days.some(function (d) { return d.some(hasPos); }) || trip.wishlist.some(hasPos);
+  var mapBtn = located ? h('button', { class: 'btn', type: 'button', id: 'mapBtn', 'aria-pressed': 'false', 'aria-controls': 'mapBox' }, '🗺️ 지도 보기') : null;
+  var copyBtn = h('button', { class: 'btn', type: 'button', id: 'copyBtn' }, '🔗 링크 복사');
+  var actions = h('section', { class: 'actions card' }, primaryAction(data, true), h('div', { class: 'row2' }, mapBtn, copyBtn));
+  var mapBox = located ? h('section', { class: 'card mapbox', id: 'mapBox', hidden: true }) : null;
+
+  var parts = [cover, actions, mapBox];
+  trip.days.forEach(function (_, di) { parts.push(daySection(trip, di)); });
+  if (trip.wishlist.length) parts.push(wishSection(trip));
+  if (trip.expenses.length) parts.push(expenseSection(trip));
+  parts.push(h('section', { class: 'cta card' },
+    h('h3', null, '이 일정, 내 여행으로 만들어 볼까요?'),
+    h('p', null, '떠나봄 앱으로 가져오면 장소를 바꾸고 지도·경비·준비물까지 함께 챙길 수 있어요.'),
+    primaryAction(data)));
+
+  app.replaceChildren.apply(app, parts.filter(Boolean));
+  document.title = trip.title + ' · 떠나봄 여행 일정';
+
+  copyBtn.addEventListener('click', function () {
+    var url = location.origin + location.pathname + '#d=' + data;
+    copyText(url).then(function (ok) {
+      toast(ok ? '링크를 복사했어요' : '복사하지 못했어요. 주소창의 링크를 길게 눌러 복사해 주세요.');
+    });
+  });
+  if (mapBtn) {
+    mapBtn.addEventListener('click', function () {
+      var open = mapBox.hidden;
+      mapBox.hidden = !open;
+      mapBtn.setAttribute('aria-pressed', String(open));
+      mapBtn.textContent = open ? '🗺️ 지도 닫기' : '🗺️ 지도 보기';
+      if (open) {
+        if (!current.map) current.map = createMap(mapBox, trip, renderGen);
+        else current.map.resize();
+      }
+    });
+  }
+}
+
+function renderInvalid(app) {
+  document.title = '떠나봄 여행 일정 공유';
+  app.replaceChildren(h('section', { class: 'bad card', id: 'invalid' },
+    h('div', { class: 'big', 'aria-hidden': 'true' }, '🧳'),
+    h('h1', null, '일정을 열 수 없어요'),
+    h('p', null, '일정 링크가 올바르지 않거나 잘렸어요. 링크 전체가 복사됐는지 확인하거나, 공유한 분께 링크를 다시 보내 달라고 해 주세요.'),
+    h('a', { class: 'btn primary', href: PLAY_URL, target: '_blank', rel: 'noopener noreferrer' }, '떠나봄 앱 받기 (Android)'),
+    h('p', { class: 'hint', style: 'text-align:center;margin-top:12px' }, '떠나봄은 여행 일정을 날짜별로 짜고 지도·경비·준비물까지 챙기는 여행 플래너 앱이에요.')));
+}
+
+function render() {
+  renderGen++;
+  if (current && current.map) current.map.destroy();
+  current = null;
+  var app = document.getElementById('app');
+  var data = readShareData();
+  var trip = data ? decodeTrip(data) : null;
+  if (!trip) { renderInvalid(app); window.scrollTo(0, 0); return; }
+  current = { trip: trip, data: data, map: null };
+  renderTrip(app, trip, data);
+  window.scrollTo(0, 0);
+}
+
+/* --------------------------------------------- map (lazy MapLibre GL + OpenFreeMap) --------------------------- */
+var ML_JS = 'https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js';
+var ML_CSS = 'https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css';
+var ML_JS_SRI = 'sha384-GfxBM9x46BaAFxtCq39Fxir8fNZ4VDnwgfi6Kzi5/F1tAFsm0amuuV8kd+Pxzuf/';
+var ML_CSS_SRI = 'sha384-Nq6PQ+9vJPvw7U/VfDELyrWoGQMsy0gi6QShhaSrGzkpF5KkM40csg2leky+YMTd';
+var STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
+var ATTRIBUTION = '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> ' +
+  '<a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a> ' +
+  '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>';
+var MAP_FAIL = '지도를 불러오지 못했어요. 인터넷 연결을 확인해 주세요. 일정 목록은 그대로 볼 수 있어요.';
+var mlPromise = null;
+
+function loadMapLibre() {
+  if (window.maplibregl) return Promise.resolve(window.maplibregl);
+  if (mlPromise) return mlPromise;
+  mlPromise = new Promise(function (resolve, reject) {
+    var css = h('link', { rel: 'stylesheet', href: ML_CSS, integrity: ML_CSS_SRI, crossorigin: 'anonymous' });
+    var js = h('script', { src: ML_JS, integrity: ML_JS_SRI, crossorigin: 'anonymous' });
+    js.onload = function () { window.maplibregl ? resolve(window.maplibregl) : reject(new Error('maplibre missing')); };
+    js.onerror = function () { js.remove(); css.remove(); mlPromise = null; reject(new Error('maplibre load failed')); };
+    document.head.appendChild(css);
+    document.head.appendChild(js);
+  });
+  return mlPromise;
+}
+
+function fetchWithTimeout(url, ms) {
+  var ctl = typeof AbortController === 'function' ? new AbortController() : null;
+  var timer = setTimeout(function () { if (ctl) ctl.abort(); }, ms);
+  return fetch(url, { signal: ctl ? ctl.signal : undefined, credentials: 'omit', referrerPolicy: 'no-referrer' })
+    .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .finally(function () { clearTimeout(timer); });
+}
+
+/** Liberty style with Korean names where OSM has them (like the app) and our attribution wording. */
+function prepareStyle(style) {
+  (style.layers || []).forEach(function (l) {
+    if (l.type !== 'symbol' || !l.layout || l.layout['text-field'] === undefined) return;
+    if (JSON.stringify(l.layout['text-field']).indexOf('name') < 0) return;
+    l.layout['text-field'] = ['coalesce', ['get', 'name:ko'], ['get', 'name']];
+  });
+  if (style.sources && style.sources.openmaptiles) style.sources.openmaptiles.attribution = ATTRIBUTION;
+  return style;
+}
+
+function mapPoints(trip, filter) {
+  var out = [];
+  trip.days.forEach(function (items, di) {
+    if (filter !== 'all' && filter !== di) return;
+    var n = 0;
+    items.forEach(function (x) {
+      if (x.type === 'memo') return;
+      n++;
+      if (hasPos(x)) out.push({ x: x, day: di, n: n });
+    });
+  });
+  if (filter === 'all' || filter === 'wish') {
+    trip.wishlist.forEach(function (x) { if (hasPos(x)) out.push({ x: x, day: 'wish', n: 0 }); });
+  }
+  return out;
+}
+
+function createMap(box, trip, gen) {
+  var dayIdx = [];
+  trip.days.forEach(function (d, di) { if (d.some(hasPos)) dayIdx.push(di); });
+  var hasWish = trip.wishlist.some(hasPos);
+  var filter = 'all';
+  var chips = h('div', { class: 'chips', role: 'group', 'aria-label': '지도에 표시할 날짜' });
+  var chipDefs = [{ key: 'all', label: '전체' }]
+    .concat(dayIdx.map(function (di) { return { key: di, label: (di + 1) + '일차', color: dayColor(di) }; }))
+    .concat(hasWish ? [{ key: 'wish', label: '가고 싶은 곳', color: '#8a949e' }] : []);
+  var chipEls = chipDefs.map(function (c) {
+    var el = h('button', { class: 'chip', type: 'button', 'aria-pressed': String(c.key === 'all') },
+      c.color ? h('span', { class: 'dot', vars: { background: c.color } }) : null, c.label);
+    el.addEventListener('click', function () {
+      filter = c.key;
+      chipEls.forEach(function (e, i) { e.setAttribute('aria-pressed', String(chipDefs[i].key === filter)); });
+      draw(true);
+    });
+    return el;
+  });
+  if (chipDefs.length > 2) append(chips, chipEls);
+  var holder = h('div', { class: 'map', id: 'map' });
+  var msg = h('div', { class: 'map-msg', id: 'mapMsg' }, '지도를 불러오는 중…');
+  holder.appendChild(msg);
+  if (chipDefs.length > 2) box.replaceChildren(chips, holder);
+  else box.replaceChildren(holder);
+
+  var state = { map: null, markers: [], dead: false, loaded: false };
+  var stale = function () { return state.dead || gen !== renderGen; };
+  var fail = function (text) {
+    if (state.dead) return;
+    msg.textContent = text || MAP_FAIL;
+    msg.hidden = false;
+    msg.setAttribute('data-failed', '1');
+    if (state.map) { try { state.map.remove(); } catch (e) { /* ignore */ } state.map = null; }
+  };
+
+  function popupNode(p) {
+    var x = p.x;
+    return h('div', { class: 'pop' },
+      h('div', { class: 'pop-day', vars: { color: p.day === 'wish' ? '#7f8a95' : dayColor(p.day) } }, p.day === 'wish' ? '가고 싶은 곳' : (p.day + 1) + '일차 · ' + p.n + '번째'),
+      h('div', { class: 'pop-ttl' }, (x.type !== 'place' && x.type !== 'memo' ? TYPE_EMOJI[x.type] + ' ' : '') + x.title),
+      x.time ? h('div', { class: 'pop-time' }, timeLabel(x.time)) : null,
+      h('a', { href: gmapUrl(x), target: '_blank', rel: 'noopener noreferrer' }, '구글 지도에서 보기 ↗'));
+  }
+
+  function draw(refit) {
+    var gl = window.maplibregl, map = state.map;
+    if (!map || !gl) return;
+    state.markers.forEach(function (m) { m.remove(); });
+    state.markers = [];
+    var pts = mapPoints(trip, filter);
+    // wishlist pins first so numbered pins sit on top
+    pts.slice().sort(function (a, b) { return (a.day === 'wish' ? 0 : 1) - (b.day === 'wish' ? 0 : 1); }).forEach(function (p) {
+      var el = h('button', { class: 'pin' + (p.day === 'wish' ? ' wish' : ''), type: 'button', 'aria-label': p.x.title });
+      el.textContent = p.day === 'wish' ? '★' : String(p.n);
+      if (p.day !== 'wish') el.style.background = dayColor(p.day);
+      var popup = new gl.Popup({ offset: 14, maxWidth: '260px' }).setDOMContent(popupNode(p));
+      state.markers.push(new gl.Marker({ element: el }).setLngLat([p.x.lng, p.x.lat]).setPopup(popup).addTo(map));
+    });
+    var features = [];
+    trip.days.forEach(function (items, di) {
+      if (filter !== 'all' && filter !== di) return;
+      var coords = items.filter(hasPos).map(function (x) { return [x.lng, x.lat]; });
+      if (coords.length > 1) features.push({ type: 'Feature', properties: { color: dayColor(di) }, geometry: { type: 'LineString', coordinates: coords } });
+    });
+    var src = map.getSource('route');
+    if (src) src.setData({ type: 'FeatureCollection', features: features });
+    if (refit) fit(pts);
+  }
+
+  function fit(pts) {
+    var gl = window.maplibregl, map = state.map;
+    // like the app: frame the itinerary; wishlist pins only when nothing else is located
+    var use = pts.filter(function (p) { return p.day !== 'wish'; });
+    if (!use.length) use = pts;
+    if (!use.length) return;
+    if (use.length === 1) { map.jumpTo({ center: [use[0].x.lng, use[0].x.lat], zoom: 14 }); return; }
+    var b = new gl.LngLatBounds();
+    use.forEach(function (p) { b.extend([p.x.lng, p.x.lat]); });
+    map.fitBounds(b, { padding: { top: 48, bottom: 40, left: 36, right: 36 }, maxZoom: 15, duration: 0 });
+  }
+
+  Promise.all([loadMapLibre(), fetchWithTimeout(STYLE_URL, 12000)]).then(function (res) {
+    if (stale()) return;
+    var gl = res[0], style = prepareStyle(res[1]);
+    var first = mapPoints(trip, 'all')[0];
+    var start = first ? [first.x.lng, first.x.lat] : trip.center ? [trip.center.lng, trip.center.lat] : [126.978, 37.5665];
+    var map;
+    try {
+      map = new gl.Map({
+        container: holder,
+        style: style,
+        center: start,
+        zoom: 11,
+        attributionControl: { compact: false, customAttribution: '<a href="https://maplibre.org/" target="_blank" rel="noopener">MapLibre</a>' },
+        cooperativeGestures: true,
+        dragRotate: false,
+        pitchWithRotate: false,
+        maxPitch: 0,
+        fadeDuration: 0,
+        locale: {
+          'CooperativeGesturesHandler.WindowsHelpText': 'Ctrl 키를 누른 채 스크롤하면 지도를 확대·축소할 수 있어요',
+          'CooperativeGesturesHandler.MacHelpText': '⌘ 키를 누른 채 스크롤하면 지도를 확대·축소할 수 있어요',
+          'CooperativeGesturesHandler.MobileHelpText': '두 손가락으로 지도를 움직여 보세요',
+          'NavigationControl.ZoomIn': '확대',
+          'NavigationControl.ZoomOut': '축소',
+          'Popup.Close': '닫기',
+          'AttributionControl.ToggleAttribution': '저작권 정보',
+          'Map.Title': '여행 지도',
+          'Marker.Title': '장소',
+        },
+      });
+    } catch (e) {
+      fail('이 브라우저에서는 지도를 표시할 수 없어요. 일정 목록은 그대로 볼 수 있어요.');
+      return;
+    }
+    state.map = map;
+    map.touchZoomRotate.disableRotation();
+    map.addControl(new gl.NavigationControl({ showCompass: false }), 'top-right');
+    map.on('error', function () {
+      // before the first render a failure means no map; afterwards a missing tile is harmless (handled = no console noise)
+      if (!state.loaded) fail();
+    });
+    map.on('load', function () {
+      if (stale()) return;
+      state.loaded = true;
+      msg.hidden = true;
+      map.addSource('route', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      map.addLayer({ id: 'route-line', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 2.6, 'line-opacity': 0.85 } });
+      draw(true);
+    });
+    setTimeout(function () { if (!state.loaded && !stale()) fail(); }, 20000);
+  }, function () {
+    if (!stale()) fail();
+  });
+
+  return {
+    resize: function () { if (state.map) state.map.resize(); },
+    destroy: function () {
+      state.dead = true;
+      if (state.map) { try { state.map.remove(); } catch (e) { /* ignore */ } }
+      state.map = null;
+    },
+  };
+}
+
+window.addEventListener('hashchange', render);
+render();
+</script>
+</body>
+</html>
