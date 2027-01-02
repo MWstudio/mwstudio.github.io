@@ -1,4 +1,48 @@
 {
   "v": 1,
-  "games": []
+  "games": [
+    {
+      "id": "com.mwstudio.baseballcareer",
+      "name": {
+        "en": "Baseball Career Sim: Legends",
+        "ko": "야구선수 키우기: 고교부터 전설까지",
+        "ja": "野球育成ゲーム：高校からプロの頂点へ"
+      },
+      "tagline": {
+        "en": "Bat or pitch, from high school to the Hall of Fame · Free",
+        "ko": "타자도 투수도, 고교 야구부에서 명예의 전당까지 · 무료",
+        "ja": "打者でも投手でも、高校から殿堂まで・無料"
+      },
+      "icon": "https://mwstudio.github.io/games/icons/baseballcareer.webp",
+      "genre": "career",
+      "unavailable": [
+        "RU",
+        "BY",
+        "CN",
+        "VN",
+        "IR",
+        "CU"
+      ]
+    },
+    {
+      "id": "com.mwstudio.racingcareer",
+      "name": {
+        "en": "Racing Driver Career: Legends"
+      },
+      "tagline": {
+        "en": "From karts to world champion. Your calls, real odds · Free",
+        "ko": "카트에서 월드 챔피언까지 · 무료 · 영어 게임"
+      },
+      "icon": "https://mwstudio.github.io/games/icons/racingcareer.webp",
+      "genre": "career",
+      "unavailable": [
+        "RU",
+        "BY",
+        "CN",
+        "VN",
+        "IR",
+        "CU"
+      ]
+    }
+  ]
 }
